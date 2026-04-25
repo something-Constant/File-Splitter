@@ -3,8 +3,8 @@
 #include <stdint.h>
 #include <stdarg.h>
 #include <string.h>
-#include <math.h>
-#include <unistd.h>
+// #include <math.h>
+// #include <unistd.h>
 // #include <windows.h>
 #include <errno.h>
 #include <sys/stat.h>
@@ -14,7 +14,7 @@ const uint32_t max_32bit = 0xFFFFFFFF;
 
 int is_directory_valid(const char *path);
 int is_file_readable(const char *filename);
-int xor_encryption(int data, uint32_t key);
+static inline int xor_encryption(int data, uint32_t key);
 void extract_name_ext(char *path, char *filename, char *extention);
 void progress_bar(int percent);
 void bargraph(uint8_t persent);
@@ -35,12 +35,12 @@ int main(int argc, char *argv[]) {
 
     uint8_t flag_encryption = 0;
 
-    printf("argc: %d\n\n", argc);
+    // printf("argc: %d\n\n", argc);
 
-    for (int8_t i = argc; i >= 0; i--) {
-        printf("argv[%d]:%s. \n", i, argv[i]);
-    }
-    printf("\n\n");
+    // for (int8_t i = argc; i >= 0; i--) {
+    //     printf("argv[%d]:%s. \n", i, argv[i]);
+    // }
+    // printf("\n\n");
 
     if ((argc >= 2) && (argc <= 8)) {
         if (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0) {
@@ -68,8 +68,6 @@ int main(int argc, char *argv[]) {
 
                 // cheking if part count is valid
                 numberofpart = strtol(argv[4], NULL, 10);
-                // printf("numberofpart: %d\n", numberofpart);
-                // printf("argv[6]: %s\n", argv[6]);
 
                 if (numberofpart > max_part) {
                     numberofpart = max_part;
@@ -201,26 +199,30 @@ int main(int argc, char *argv[]) {
             }
 
             file_pos = split_pos;
+            long tell;
 
             // return 0;
             for (uint8_t i = 0; i < numberofpart; i++) {
                 sprintf(output_filename, "%s%s", output_path, output_file_names[i]);
 
                 output_files = fopen(output_filename, "wb");
+                tell         = ftell(input_file);
 
                 if (i < (numberofpart - 1)) {
                     if (flag_encryption) {
-                        while (ftell(input_file) < file_pos) {
+                        while (tell < file_pos) {
                             data = fgetc(input_file);
                             data = xor_encryption(data, encryption_key);
                             fputc(data, output_files);
+                            tell++;
                         }
                     }
 
                     else {
-                        while (ftell(input_file) < file_pos) {
+                        while (tell < file_pos) {
                             data = fgetc(input_file);
                             fputc(data, output_files);
+                            tell++;
                         }
                     }
                 }
@@ -237,7 +239,9 @@ int main(int argc, char *argv[]) {
                         }
                 }
 
-                bargraph((int) (((float) file_pos / (float) total_size) * 100.0f));
+                // bargraph((int) (((float) file_pos / (float) total_size) * 100.0f));
+                progress_bar((int) (((float) file_pos / (float) total_size) * 100.0f));
+                
 
                 file_pos += split_pos;
                 fclose(output_files);
@@ -404,7 +408,9 @@ int main(int argc, char *argv[]) {
                 // printf("pos:%d \n", ftell(input_files));
                 fclose(input_files);
 
-                bargraph((int) (((float) i / (float) (numberofpart - 1)) * 100.0f));
+                // bargraph((int) (((float) i / (float) (numberofpart - 1)) * 100.0f));
+                progress_bar((int) (((float) i / (float) (numberofpart - 1)) * 100.0f));
+                
             }
 
             printf("\nFile joined.\n");
@@ -487,7 +493,7 @@ int is_directory_valid(const char *path) {
     }
 }
 
-int xor_encryption(int data, uint32_t key) { return (int) (data ^ key); }
+static inline int xor_encryption(int data, uint32_t key) { return (int) (data ^ key); }
 
 void extract_name_ext(char *path, char *filename, char *extention) {
     char c = 0, head = 0, index = 0;
