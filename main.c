@@ -5,7 +5,7 @@
 #include <string.h>
 #include <math.h>
 #include <unistd.h>
-#include <windows.h>
+// #include <windows.h>
 #include <errno.h>
 #include <sys/stat.h>
 
@@ -17,21 +17,35 @@ int is_file_readable(const char *filename);
 int xor_encryption(int data, uint32_t key);
 void extract_name_ext(char *path, char *filename, char *extention);
 void progress_bar(int percent);
+void bargraph(uint8_t persent);
 
 int main(int argc, char *argv[]) {
+    /// split
+    char *input_file_path = NULL;
+    char *output_path     = NULL;
+
+    /// join
+    char *input_path       = NULL;
+    char *output_file_name = NULL;
+    char *input_file_name  = NULL;
+
+    uint8_t numberofpart    = 0;
+    uint32_t encryption_key = 0;
+    uint64_t file_size      = 0;
+
     uint8_t flag_encryption = 0;
 
-    // printf("argc: %d\n\n", argc);
+    printf("argc: %d\n\n", argc);
 
-    // for (int8_t i = argc; i >= 0; i--) {
-    //     printf("argv[%d]%s. \n", i, argv[i]);
-    // }
-    // printf("\n\n");
+    for (int8_t i = argc; i >= 0; i--) {
+        printf("argv[%d]:%s. \n", i, argv[i]);
+    }
+    printf("\n\n");
 
-    if ((argc >= 2) && (argc <= 7)) {
+    if ((argc >= 2) && (argc <= 8)) {
         if (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0) {
             printf("Usage: split <input file> <output path> <number of part> [option]\n");
-            printf("Usage: join <input path> <output file> [option]\n");
+            printf("Usage: join <input path> <file name> <output file name>  <number of part> [option]\n");
             printf("Options:\n");
             printf("  --encrypt <value>   Encrypt with value (0 - 4294967295)\n");
             printf("  -h, --help          Show this help message\n");
@@ -40,111 +54,90 @@ int main(int argc, char *argv[]) {
         }
 
         else if (strcmp(argv[1], "split") == 0) {
-            char *input_file_path   = NULL;
-            char *output_path       = NULL;
-            uint8_t numberofpart    = 0;
-            uint32_t encryption_key = 0;
-            uint64_t file_size      = 0;
+            // encrypted
+            if ((argv[5] != NULL) && (strcmp(argv[5], "--encrypt") == 0)) {
+                printf("useing encryption\n");
 
-            if (argc > 3) {
-                printf("argc: %d\n", argc);
-                char i = 0;
-                while (argv[i]) {
-                    printf("argc[%d]: %s\n", i, argv[i]);
-                    i++;
+                // cheking if the output dir is valid
+                if (! is_directory_valid(argv[3]))
+                    exit(-1);
+
+                // cheking if the input file is valid
+                if (! (file_size = is_file_readable(argv[2])))
+                    exit(-1);
+
+                // cheking if part count is valid
+                numberofpart = strtol(argv[4], NULL, 10);
+                // printf("numberofpart: %d\n", numberofpart);
+                // printf("argv[6]: %s\n", argv[6]);
+
+                if (numberofpart > max_part) {
+                    numberofpart = max_part;
+                    printf("out of range of part number, set to 100.\n");
+                }
+                if (numberofpart <= 2) {
+                    printf("out of range of part number | not a valid number.\n");
+                    exit(-1);
                 }
 
-                // printf("strcmp(argv[5], --encrypt ): %d\n", strcmp(argv[5], "--encrypt"));
-                if (argc <= 5) {
-                    printf("useing not encrypted\n");
+                // cheking if encryption_key is valid
+                encryption_key = strtol(argv[6], NULL, 10);
+                printf("encryption_key: %d\n", encryption_key);
 
-                    if (! (file_size = is_file_readable(argv[2])))
-                        exit(-1);
-
-                    if (! is_directory_valid(argv[3]))
-                        exit(-1);
-
-                    printf("numberofpart: %s.\n", argv[4]);
-
-                    numberofpart = strtol(argv[4], NULL, 10);
-
-                    if (numberofpart > max_part) {
-                        numberofpart = max_part;
-                        printf("out of range of part number, set to 100.\n");
-                    }
-                    if (numberofpart <= 2) {
-                        printf("out of range of part number | not a valid number.\n");
-                        exit(-1);
-                    }
-
-                    input_file_path = argv[2];
-                    output_path     = argv[3];
-                    flag_encryption = 0;
-
-                    if (((int) (file_size / numberofpart)) < 2) {
-                        printf("number of part is to high!\n");
-                        exit(-1);
-                    }
+                if (encryption_key > max_32bit) {
+                    encryption_key = max_32bit;
                 }
-                else if (argc <= 7) {
-                    if (strcmp(argv[5], "--encrypt") == 0) {
-                        printf("useing encryption\n");
 
-                        // cheking if the output dir is valid
-                        if (! is_directory_valid(argv[3]))
-                            exit(-1);
-
-                        // cheking if the input file is valid
-                        if (! (file_size = is_file_readable(argv[2])))
-                            exit(-1);
-
-                        // cheking if part count is valid
-                        numberofpart = strtol(argv[4], NULL, 10);
-
-                        if (numberofpart > max_part) {
-                            numberofpart = max_part;
-                            printf("out of range of part number, set to 100.\n");
-                        }
-                        if (numberofpart <= 2) {
-                            printf("out of range of part number | not a valid number.\n");
-                            exit(-1);
-                        }
-
-                        // cheking if encryption_key is valid
-                        encryption_key = strtol(argv[6], NULL, 10);
-
-                        if (encryption_key > max_32bit) {
-                            encryption_key = max_32bit;
-                        }
-
-                        input_file_path = argv[2];
-                        output_path     = argv[3];
-                        flag_encryption = 1;
-
-                        if (((int) (file_size / numberofpart)) < 2) {
-                            printf("number of part is to high!\n");
-                            exit(-1);
-                        }
-                    }
+                if (encryption_key < 1) {
+                    printf("* Error: encryption_key is invalid!\n");
+                    exit(-1);
                 }
-                else {
-                    printf("Error: Unknown option\n");
-                    printf("Use --help for usage information\n");
+
+                input_file_path = argv[2];
+                output_path     = argv[3];
+                flag_encryption = 1;
+
+                if (((int) (file_size / numberofpart)) < 2) {
+                    printf("number of part is to high!\n");
+                    exit(-1);
+                }
+            }
+            // not encrypted
+            else if (argv[5] == NULL) {
+                printf("useing not encrypted\n");
+
+                if (! (file_size = is_file_readable(argv[2])))
+                    exit(-1);
+
+                if (! is_directory_valid(argv[3]))
+                    exit(-1);
+
+                numberofpart = strtol(argv[4], NULL, 10);
+
+                if (numberofpart > max_part) {
+                    numberofpart = max_part;
+                    printf("out of range of part number, set to 100.\n");
+                }
+                if (numberofpart <= 2) {
+                    printf("out of range of part number | not a valid number.\n");
+                    exit(-1);
+                }
+
+                input_file_path = argv[2];
+                output_path     = argv[3];
+                flag_encryption = 0;
+
+                if (((int) (file_size / numberofpart)) < 2) {
+                    printf("number of part is to high!\n");
                     exit(-1);
                 }
             }
 
             else {
-                printf(
-                    "* Error input -> input format: split <input file> <output path> <number of part> [option]  \n--encrypt < a value 0 - 2^32 "
-                    ">\n");
-
+                printf("Error: Unknown option\n");
+                printf("Use --help for usage information\n");
                 exit(-1);
             }
-
-            printf("input_file_path: %s\n", input_file_path);
-            printf("output_path: %s\n", output_path);
-            printf("numberofpart: %s\n", numberofpart);
 
             FILE *input_file   = NULL;
             FILE *output_files = NULL;
@@ -152,18 +145,18 @@ int main(int argc, char *argv[]) {
             char **output_file_names = (char **) calloc(numberofpart, sizeof(char *));
             if (output_file_names == NULL) {
                 printf("Memory allocation failed!\n");
-                return 1;
+                exit(-1);
             }
 
             char *filename = (char *) calloc(100, sizeof(char));
             if (filename == NULL) {
                 printf("Memory allocation failed!\n");
-                return 1;
+                exit(-1);
             }
             char *extention = (char *) calloc(100, sizeof(char));
             if (extention == NULL) {
                 printf("Memory allocation failed!\n");
-                return 1;
+                exit(-1);
             }
 
             extract_name_ext(input_file_path, filename, extention);
@@ -175,11 +168,9 @@ int main(int argc, char *argv[]) {
 
                 if (output_file_names[i] == NULL) {
                     printf("Memory allocation failed!\n");
-                    return 1;
+                    exit(-1);
                 }
             }
-
-            printf("Memory allocation failed!\n");
 
             // makeing file names.
             for (uint8_t i = 0; i < numberofpart; i++) {
@@ -194,10 +185,10 @@ int main(int argc, char *argv[]) {
 
             split_pos = (int) (ftell(input_file) / numberofpart);
 
-            total_size = ftell(input_file);
+            total_size = split_pos * numberofpart;
 
-            printf("total size: %d\n", ftell(input_file));
-            printf("part size: %d\n", split_pos);
+            printf("\ntotal size: %dkb\n", ftell(input_file) >> 10);
+            printf("part size: %dkb\n", split_pos >> 10);
             printf("part num: %d\n", numberofpart);
             printf("\n----------------------------------------------------");
 
@@ -206,7 +197,7 @@ int main(int argc, char *argv[]) {
             char *output_filename = (char *) calloc(strlen(output_path) + strlen(output_file_names[0]), sizeof(char));
             if (output_filename == NULL) {
                 printf("Memory allocation failed!\n");
-                return 1;
+                exit(-1);
             }
 
             file_pos = split_pos;
@@ -234,8 +225,6 @@ int main(int argc, char *argv[]) {
                     }
                 }
                 else {
-                    printf("last part\n");
-
                     if (flag_encryption)
                         while ((data = fgetc(input_file)) != EOF) {
                             data = xor_encryption(data, encryption_key);
@@ -248,7 +237,7 @@ int main(int argc, char *argv[]) {
                         }
                 }
 
-                // progress_bar((int) ((float) ((float) ftell(input_file) / (float) total_size) * 100.0));
+                bargraph((int) (((float) file_pos / (float) total_size) * 100.0f));
 
                 file_pos += split_pos;
                 fclose(output_files);
@@ -265,8 +254,168 @@ int main(int argc, char *argv[]) {
             free(extention);
         }
 
+        // gcc main.c -o ./output/main  ;  ./output/main.exe join  ./input/splited/  image  image.png 10 --encrypt 50
+        // gcc main.c -o ./output/main  ;  ./output/main.exe join  ./input/splited/  main  main.jpg  10
+
+        // gcc main.c -o ./output/main  ; ./output/main.exe split  ./input/test.mp4 ./input/splited/ 20
+        // gcc main.c -o ./output/main  ;  ./output/main.exe join  ./input/splited/  test  test.mp4  20
+
         else if (strcmp(argv[1], "join") == 0) {
-            printf("in hand of construction...\n");
+            // encrypted
+            if ((argv[6] != NULL) && (strcmp(argv[6], "--encrypt") == 0)) {
+                printf("join useing encryption\n");
+
+                // cheking if the output dir is valid
+                if (! is_directory_valid(argv[2]))
+                    exit(-1);
+
+                // cheking if part count is valid
+                numberofpart = strtol(argv[5], NULL, 10);
+                // printf("numberofpart: %d\n", numberofpart);
+                // printf("argv[6]: %s\n", argv[6]);
+
+                if (numberofpart > max_part) {
+                    numberofpart = max_part;
+                    printf("out of range of part number, set to 100.\n");
+                }
+                if (numberofpart <= 2) {
+                    printf("out of range of part number | not a valid number.\n");
+                    exit(-1);
+                }
+
+                // cheking if encryption_key is valid
+                encryption_key = strtol(argv[7], NULL, 10);
+
+                if (encryption_key > max_32bit) {
+                    encryption_key = max_32bit;
+                }
+
+                if (encryption_key < 1) {
+                    printf("* Error: encryption_key is invalid!\n");
+                    exit(-1);
+                }
+
+                input_path       = argv[2];
+                input_file_name  = argv[3];
+                output_file_name = argv[4];
+
+                flag_encryption = 1;
+            }
+            // not encrypted
+            else if (argv[6] == NULL) {
+                printf("join useing not encrypted\n");
+
+                if (! is_directory_valid(argv[2]))
+                    exit(-1);
+
+                numberofpart = strtol(argv[5], NULL, 10);
+
+                if (numberofpart > max_part) {
+                    numberofpart = max_part;
+                    printf("out of range of part number, set to 100.\n");
+                }
+                if (numberofpart <= 2) {
+                    printf("out of range of part number | not a valid number.\n");
+                    exit(-1);
+                }
+
+                input_path       = argv[2];
+                input_file_name  = argv[3];
+                output_file_name = argv[4];
+
+                flag_encryption = 0;
+            }
+
+            else {
+                printf("Error: Unknown option\n");
+                printf("Use --help for usage information\n");
+                exit(-1);
+            }
+
+            FILE *input_files = NULL;
+            FILE *output_file = NULL;
+
+            char **input_file_names = (char **) calloc(numberofpart, sizeof(char *));
+            if (input_file_names == NULL) {
+                printf("Memory allocation failed!\n");
+                exit(-1);
+            }
+
+            uint8_t len_filename = strlen(input_file_name) + 50;
+
+            for (uint8_t i = 0; i < numberofpart; i++) {
+                input_file_names[i] = (char *) calloc(len_filename, sizeof(char));
+
+                if (input_file_names[i] == NULL) {
+                    printf("Memory allocation failed!\n");
+                    exit(-1);
+                }
+            }
+
+            // makeing file names.
+            for (uint8_t i = 0; i < numberofpart; i++) {
+                snprintf(input_file_names[i], len_filename, "%s%d_%s", input_path, i, input_file_name);
+
+                // cheking if the input file is valid
+                if (! (file_size = is_file_readable(input_file_names[i])))
+                    exit(-1);
+            }
+
+            strcat(input_path, output_file_name);
+
+            output_file = fopen(input_path, "wb");
+
+            ///
+            input_files = fopen(input_file_names[0], "rb");
+
+            int data = 0, split_size = 0, total_size = 0;
+
+            fseek(input_files, 0, SEEK_END);
+
+            total_size = (ftell(input_files) * numberofpart);
+
+            split_size = ftell(input_files);
+
+            printf("\ntotal size: %dkb\n", total_size >> 10);
+            printf("part size: %dkb\n", split_size >> 10);
+            printf("part num: %d\n", numberofpart);
+            printf("\n----------------------------------------------------");
+
+            fclose(input_files);
+
+            for (uint8_t i = 0; i < numberofpart; i++) {
+                input_files = fopen(input_file_names[i], "rb");
+                fseek(input_files, 0, SEEK_SET);
+
+                // printf("name: %s\n", input_file_names[i]);
+
+                if (flag_encryption) {
+                    while ((data = fgetc(input_files)) != EOF) {
+                        data = xor_encryption(data, encryption_key);
+                        fputc(data, output_file);
+                    }
+                }
+
+                else {
+                    while ((data = fgetc(input_files)) != EOF) {
+                        fputc(data, output_file);
+                    }
+                }
+                // printf("pos:%d \n", ftell(input_files));
+                fclose(input_files);
+
+                bargraph((int) (((float) i / (float) (numberofpart - 1)) * 100.0f));
+            }
+
+            printf("\nFile joined.\n");
+
+            fclose(input_files);
+            fclose(output_file);
+
+            for (uint8_t i = 0; i < numberofpart; i++) {
+                free(input_file_names[i]);
+            }
+            free(input_file_names);
         }
 
         else {
@@ -282,9 +431,13 @@ int main(int argc, char *argv[]) {
     }
 
     else {
-        printf("Error: No input provided\n");
-        printf("Usage: split <input file> <output path> <number of part> [--encrypt <value>]\n");
-        printf("Use --help for more information\n");
+        printf("* Error wrong command\n");
+        printf("Usage: split <input file> <output path> <number of part> [option]\n");
+        printf("Usage: join <input path> <file name> <output file name>  <number of part> [option]\n");
+        printf("Options:\n");
+        printf("  --encrypt <value>   Encrypt with value (0 - 4294967295)\n");
+        printf("  -h, --help          Show this help message\n");
+
         exit(-1);
     }
 
@@ -373,6 +526,32 @@ void extract_name_ext(char *path, char *filename, char *extention) {
             head = 0;
         }
     }
+}
+
+void bargraph(uint8_t persent) {
+    char *prog = calloc(50, sizeof(char));
+
+    // uint8_t porgres = 50.0f / persent * 50;
+    uint8_t porgres = (uint8_t) ((50.0f * (float) persent) / 100.0f);
+
+    // porgres = persent % 50;
+
+    for (uint8_t i = 0; i < 50; i++) {
+        prog[i] = '-';
+    }
+
+    for (uint8_t i = 0; i < porgres; i++) {
+        prog[i] = '=';
+    }
+
+    printf("\r[");
+    printf("%s", prog);
+    printf("]");
+
+    fflush(stdout);
+    printf("  %%%3.d", porgres * 2);
+
+    free(prog);
 }
 
 void progress_bar(int percent) {
