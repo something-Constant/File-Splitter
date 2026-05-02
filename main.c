@@ -14,7 +14,7 @@ const uint32_t max_32bit = 0xFFFFFFFF;
 
 int is_directory_valid(const char *path);
 int is_file_readable(const char *filename);
-static inline int xor_encryption(int data, uint32_t key);
+inline static int xor_encryption(int data, uint32_t key);
 void extract_name_ext(char *path, char *filename, char *extention);
 void progress_bar(int percent);
 void bargraph(uint8_t persent);
@@ -201,9 +201,22 @@ int main(int argc, char *argv[]) {
             file_pos = split_pos;
             long tell;
 
+            char *temp = (char *) calloc(strlen(output_path) + 5, sizeof(char));
+
+            strcat(temp, output_path);
+
+            if (*(temp + strlen(temp)) != '/') {
+                *(temp + strlen(temp)) = '/';
+            }
+
+            /**
+             * @bug no need for output_filename can make with output_file_names
+             *
+             */
+
             // return 0;
             for (uint8_t i = 0; i < numberofpart; i++) {
-                sprintf(output_filename, "%s%s", output_path, output_file_names[i]);
+                sprintf(output_filename, "%s%s", temp, output_file_names[i]);
 
                 output_files = fopen(output_filename, "wb");
                 tell         = ftell(input_file);
@@ -241,7 +254,6 @@ int main(int argc, char *argv[]) {
 
                 // bargraph((int) (((float) file_pos / (float) total_size) * 100.0f));
                 progress_bar((int) (((float) file_pos / (float) total_size) * 100.0f));
-                
 
                 file_pos += split_pos;
                 fclose(output_files);
@@ -256,6 +268,7 @@ int main(int argc, char *argv[]) {
 
             free(filename);
             free(extention);
+            free(temp);
         }
 
         // gcc main.c -o ./output/main  ;  ./output/main.exe join  ./input/splited/  image  image.png 10 --encrypt 50
@@ -410,7 +423,6 @@ int main(int argc, char *argv[]) {
 
                 // bargraph((int) (((float) i / (float) (numberofpart - 1)) * 100.0f));
                 progress_bar((int) (((float) i / (float) (numberofpart - 1)) * 100.0f));
-                
             }
 
             printf("\nFile joined.\n");
@@ -493,7 +505,7 @@ int is_directory_valid(const char *path) {
     }
 }
 
-static inline int xor_encryption(int data, uint32_t key) { return (int) (data ^ key); }
+inline static int xor_encryption(int data, uint32_t key) { return (int) (data ^ key); }
 
 void extract_name_ext(char *path, char *filename, char *extention) {
     char c = 0, head = 0, index = 0;
